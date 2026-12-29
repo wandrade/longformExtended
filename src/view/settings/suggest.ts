@@ -1,7 +1,7 @@
 // Credits go to Liam's Periodic Notes Plugin: https://github.com/liamcain/obsidian-periodic-notes
 
 import type { ISuggestOwner } from "obsidian";
-import { App, Scope } from "obsidian";
+import { type App, Scope } from "obsidian";
 import type { Instance as PopperInstance } from "@popperjs/core";
 import { createPopper } from "@popperjs/core";
 
@@ -22,9 +22,9 @@ type AppWithKeymap = App & {
 
 class Suggest<T> {
   private owner: ISuggestOwner<T>;
-  private values: T[];
-  private suggestions: HTMLDivElement[];
-  private selectedItem: number;
+  private values: T[] = [];
+  private suggestions: HTMLDivElement[] = [];
+  private selectedItem = 0;
   private containerEl: HTMLElement;
 
   constructor(owner: ISuggestOwner<T>, containerEl: HTMLElement, scope: Scope) {
@@ -60,15 +60,21 @@ class Suggest<T> {
     });
   }
 
-  onSuggestionClick(event: MouseEvent, el: HTMLDivElement): void {
+  onSuggestionClick(event: MouseEvent, el: HTMLElement): void {
     event.preventDefault();
+    if (!(el instanceof HTMLDivElement)) {
+      return;
+    }
 
     const item = this.suggestions.indexOf(el);
     this.setSelectedItem(item, false);
     this.useSelectedItem(event);
   }
 
-  onSuggestionMouseover(_event: MouseEvent, el: HTMLDivElement): void {
+  onSuggestionMouseover(_event: MouseEvent, el: HTMLElement): void {
+    if (!(el instanceof HTMLDivElement)) {
+      return;
+    }
     const item = this.suggestions.indexOf(el);
     this.setSelectedItem(item, false);
   }
@@ -115,7 +121,7 @@ export abstract class TextInputSuggest<T> implements ISuggestOwner<T> {
   protected app: App;
   protected inputEl: HTMLInputElement | HTMLTextAreaElement;
 
-  private popper: PopperInstance;
+  private popper: PopperInstance | null = null;
   private scope: Scope;
   private suggestEl: HTMLElement;
   private suggest: Suggest<T>;
@@ -207,7 +213,10 @@ export abstract class TextInputSuggest<T> implements ISuggestOwner<T> {
     appWithKeymap.keymap.popScope(this.scope);
 
     this.suggest.setSuggestions([]);
-    if (this.popper) this.popper.destroy();
+    if (this.popper) {
+      this.popper.destroy();
+      this.popper = null;
+    }
     this.suggestEl.detach();
   }
 

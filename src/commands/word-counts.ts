@@ -4,6 +4,6 @@ export const startNewSession: CommandBuilder = (plugin) => ({
   id: "start-new-session",
   name: "Start new writing session",
   callback: () => {
-    plugin.writingSessionTracker.startNewSession();
+    plugin.writingSessionTracker?.startNewSession();
   },
 });

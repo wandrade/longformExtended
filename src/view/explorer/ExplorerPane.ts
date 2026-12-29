@@ -2,13 +2,14 @@ import {
   ItemView,
   type KeymapContext,
   Menu,
-  TAbstractFile,
-  WorkspaceLeaf,
+  type TAbstractFile,
+  type WorkspaceLeaf,
   type PaneType,
   Scope,
+  type ViewStateResult,
 } from "obsidian";
 import type { CompileStatus, CompileStep, Workflow } from "src/compile";
-import { compile, CompileStepKind } from "src/compile";
+import { compile, type CompileStepKind } from "src/compile";
 import type { Draft, MultipleSceneDraft } from "src/model/types";
 import AddStepModal from "../compile/add-step-modal";
 import ConfirmActionModal from "../ConfirmActionModal";
@@ -16,7 +17,12 @@ import { ICON_NAME } from "../icon";
 import ExplorerView from "./ExplorerView.svelte";
 import { scenePath } from "src/model/scene-navigation";
 import { get } from "svelte/store";
-import { drafts, selectedDraft } from "src/model/stores";
+import {
+  drafts,
+  draftsSortDirection,
+  selectedDraft,
+} from "src/model/stores";
+import { isDraftSortDirection } from "src/model/draft-sort";
 import { insertScene } from "src/model/draft-utils";
 import {
   auxiliaryKindLabel,
@@ -38,13 +44,13 @@ export const VIEW_TYPE_LONGFORM_EXTENDED_EXPLORER = "VIEW_TYPE_LONGFORM_EXTENDED
 
 /** The plugin surface the pane needs. Kept narrow to avoid a runtime cycle. */
 export type WorkflowSyncProvider = {
-  workflowSync?: WorkflowSync;
+  workflowSync?: WorkflowSync | null;
 };
 
 export class ExplorerPane extends ItemView {
-  private explorerView: ExplorerView;
+  private explorerView: ExplorerView | null = null;
   private undoManager = new UndoManager();
-  private keyScope: Scope;
+  private keyScope: Scope | null = null;
   private plugin: WorkflowSyncProvider;
 
   constructor(leaf: WorkspaceLeaf, plugin: WorkflowSyncProvider) {
@@ -64,9 +70,25 @@ export class ExplorerPane extends ItemView {
     return ICON_NAME;
   }
 
+  getState(): Record<string, unknown> {
+    return {
+      draftsSortDirection: get(draftsSortDirection),
+    };
+  }
+
+  async setState(state: unknown, result: ViewStateResult): Promise<void> {
+    const direction = (state as { draftsSortDirection?: unknown } | null)
+      ?.draftsSortDirection;
+    if (isDraftSortDirection(direction)) {
+      draftsSortDirection.set(direction);
+    }
+    await super.setState(state, result);
+  }
+
   async onOpen(): Promise<void> {
-    this.keyScope = new Scope(this.app.scope);
-    this.keyScope.register(
+    const scope = new Scope(this.app.scope);
+    this.keyScope = scope;
+    scope.register(
       ["Mod"],
       "z",
       (evt: KeyboardEvent, ctx: KeymapContext) => {
@@ -79,7 +101,7 @@ export class ExplorerPane extends ItemView {
       }
     );
 
-    this.keyScope.register(
+    scope.register(
       ["Mod", "Shift"],
       "z",
       (evt: KeyboardEvent, ctx: KeymapContext) => {
@@ -104,8 +126,8 @@ export class ExplorerPane extends ItemView {
         description: string,
         yesText: string,
         yesAction: () => void,
-        noText: string = undefined,
-        noAction: () => void = undefined
+        noText?: string,
+        noAction?: () => void
       ) => {
         new ConfirmActionModal(
           this.app,
@@ -136,10 +158,14 @@ export class ExplorerPane extends ItemView {
 
     // Context function for creating new scene notes given a path
     context.set("onNewScene", async (name: string, open: boolean) => {
+      const draft = get(selectedDraft);
+      if (!draft || draft.format !== "scenes") {
+        return;
+      }
       await insertScene(
         this.app,
         drafts,
-        get(selectedDraft) as MultipleSceneDraft,
+        draft,
         name,
         this.app.vault,
         { at: "end", relativeTo: null },
@@ -192,7 +218,10 @@ export class ExplorerPane extends ItemView {
     );
 
     const addRelativeScene = (at: "before" | "after", file: TAbstractFile) => {
-      const draft = get(selectedDraft) as MultipleSceneDraft;
+      const draft = get(selectedDraft);
+      if (!draft || draft.format !== "scenes") {
+        return;
+      }
       let sceneName = "Untitled";
       let count = 0;
       const sceneNames = new Set(draft.scenes.map((s) => s.title));
@@ -366,6 +395,26 @@ export class ExplorerPane extends ItemView {
       });
       menu.showAtPosition({ x, y });
     });
+    context.set("showDraftSortMenu", (x: number, y: number) => {
+      const menu = new Menu();
+      const current = get(draftsSortDirection);
+      const choices = [
+        { value: "asc" as const, label: "Name, A to Z" },
+        { value: "desc" as const, label: "Name, Z to A" },
+      ];
+      for (const choice of choices) {
+        menu.addItem((item) =>
+          item
+            .setTitle(choice.label)
+            .setChecked(current === choice.value)
+            .onClick(() => {
+              draftsSortDirection.set(choice.value);
+              void this.app.workspace.requestSaveLayout();
+            })
+        );
+      }
+      menu.showAtPosition({ x, y });
+    });
     context.set("renameFolder", (oldPath: string, newPath: string) => {
       void this.app.vault.adapter.rename(oldPath, newPath);
     });
@@ -405,7 +454,7 @@ export class ExplorerPane extends ItemView {
       (
         x: number,
         y: number,
-        currentWorkflowName: string,
+        currentWorkflowName: string | null,
         action: (type: "new" | "rename" | "delete") => void
       ) => {
         const menu = new Menu();
@@ -431,6 +480,9 @@ export class ExplorerPane extends ItemView {
     );
 
     context.set("showNewDraftModal", () => {
+      if (!get(selectedDraft)) {
+        return;
+      }
       new NewDraftModal(this.app).open();
     });
 
@@ -442,8 +494,7 @@ export class ExplorerPane extends ItemView {
 
   async onClose(): Promise<void> {
     this.undoManager.destroy();
-    if (this.explorerView) {
-      this.explorerView.$destroy();
-    }
+    this.explorerView?.$destroy();
+    this.explorerView = null;
   }
 }

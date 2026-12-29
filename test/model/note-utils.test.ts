@@ -79,6 +79,7 @@ describe("fileNameFromPath", () => {
     expect(fileNameFromPath("Books/My/Scenes/Scene 1.md")).toBe("Scene 1");
     expect(fileNameFromPath("Scene 1.md")).toBe("Scene 1");
     expect(fileNameFromPath("Books/My/Notes")).toBe("Notes");
+    expect(fileNameFromPath("")).toBe("");
   });
 });
 

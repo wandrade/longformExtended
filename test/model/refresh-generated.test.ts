@@ -83,7 +83,13 @@ beforeEach(() => {
   vi.mocked(writeKanbanWordCounts).mockReset();
   vi.mocked(writeKanbanWordCounts).mockResolvedValue(undefined);
   vi.mocked(writePlotGrid).mockReset();
-  vi.mocked(writePlotGrid).mockResolvedValue(undefined);
+  vi.mocked(writePlotGrid).mockResolvedValue({
+    written: false,
+    reason: "disabled",
+    columns: 0,
+    notes: 0,
+    path: null,
+  });
 });
 
 describe("refreshGeneratedFiles", () => {

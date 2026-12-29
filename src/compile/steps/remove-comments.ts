@@ -1,13 +1,9 @@
-import type {
-  CompileContext,
-  CompileInput,
-  CompileManuscriptInput,
-  CompileSceneInput,
-} from "..";
+import type { CompileContext, CompileInput } from "..";
 import {
   CompileStepKind,
   makeBuiltinStep,
   CompileStepOptionType,
+  typeMismatchError,
 } from "./abstract-compile-step";
 
 const MARKDOWN_COMMENTS_REGEX = /%%([\s\S]*?)%%/gm;
@@ -56,7 +52,10 @@ export const RemoveCommentsStep = makeBuiltinStep({
     };
 
     if (context.kind === CompileStepKind.Scene) {
-      return (input as CompileSceneInput[]).map((sceneInput) => {
+      if (!Array.isArray(input)) {
+        throw typeMismatchError("scene[]", context.kind, context);
+      }
+      return input.map((sceneInput) => {
         const contents = replaceComments(sceneInput.contents);
         return {
           ...sceneInput,
@@ -64,10 +63,12 @@ export const RemoveCommentsStep = makeBuiltinStep({
         };
       });
     } else {
-      const manuscriptInput = input as CompileManuscriptInput;
+      if (Array.isArray(input)) {
+        throw typeMismatchError("manuscript", context.kind, context);
+      }
       return {
-        ...manuscriptInput,
-        contents: replaceComments(manuscriptInput.contents),
+        ...input,
+        contents: replaceComments(input.contents),
       };
     }
   },

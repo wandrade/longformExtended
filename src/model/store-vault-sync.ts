@@ -1,12 +1,13 @@
 import {
   normalizePath,
+  type TAbstractFile,
   TFile,
   type App,
   type CachedMetadata,
   type MetadataCache,
   type Vault,
 } from "obsidian";
-import { cloneDeep, isEqual } from "lodash";
+import { cloneDeep, isEqual } from "lodash-es";
 import { get, type Unsubscriber } from "svelte/store";
 
 import {
@@ -55,7 +56,12 @@ import {
 } from "src/model/draft-utils";
 import { fileNameFromPath } from "./note-utils";
 import { applyDefaultKanbanStatus } from "./kanban-status";
-import { findScene, sceneFolderPath, scenePath } from "./scene-navigation";
+import {
+  findScene,
+  projectFolderPath,
+  sceneFolderPath,
+  scenePath,
+} from "./scene-navigation";
 
 type FileWithMetadata = {
   file: TFile;
@@ -146,7 +152,7 @@ export class StoreVaultSync {
   private settlingTime = 30000; // fallback settling time
 
   private lastKnownDraftsByPath: Record<string, Draft> = {};
-  private unsubscribeDraftsStore: Unsubscriber;
+  private unsubscribeDraftsStore: Unsubscriber | null = null;
 
   private pathsToIgnoreNextChange: Set<string> = new Set();
 
@@ -158,6 +164,7 @@ export class StoreVaultSync {
 
   destroy(): void {
     this.unsubscribeDraftsStore?.();
+    this.unsubscribeDraftsStore = null;
   }
 
   private isSyncEnabled(): boolean {
@@ -331,19 +338,21 @@ export class StoreVaultSync {
     }
   }
 
-  async fileCreated(file: TFile) {
+  async fileCreated(file: TAbstractFile) {
     if (this.isInitializing) return;
+    if (!(file instanceof TFile)) return;
     const drafts = get(draftsStore);
 
     // check if a new scene has been moved into this folder
-    const scenePath = file.parent.path;
+    const scenePath = file.parent?.path;
+    if (!scenePath) {
+      return;
+    }
     const memberOfDraft = drafts.find((d) => {
       if (d.format !== "scenes") {
         return false;
       }
-      const parentPath = this.vault.getAbstractFileByPath(d.vaultPath).parent
-        .path;
-      const targetPath = normalizePath(`${parentPath}/${d.sceneFolder}`);
+      const targetPath = sceneFolderPath(d, this.vault);
       return (
         // file is in the scene folder
         targetPath === scenePath &&
@@ -369,8 +378,9 @@ export class StoreVaultSync {
     await this.addAuxiliaryNote(file);
   }
 
-  async fileDeleted(file: TFile) {
+  async fileDeleted(file: TAbstractFile) {
     if (this.isInitializing) return;
+    if (!(file instanceof TFile)) return;
     const drafts = get(draftsStore);
     const draftIndex = drafts.findIndex((d) => d.vaultPath === file.path);
     if (draftIndex >= 0) {
@@ -424,8 +434,9 @@ export class StoreVaultSync {
     }
   }
 
-  async fileRenamed(file: TFile, oldPath: string) {
+  async fileRenamed(file: TAbstractFile, oldPath: string) {
     if (this.isInitializing) return;
+    if (!(file instanceof TFile)) return;
     const drafts = get(draftsStore);
     const draftIndex = drafts.findIndex((d) => d.vaultPath === oldPath);
     if (draftIndex >= 0) {
@@ -457,7 +468,8 @@ export class StoreVaultSync {
 
       // in-place
       const oldParent = oldPath.split("/").slice(0, -1).join("/");
-      if (foundOld && oldParent === file.parent.path) {
+      const newParent = file.parent?.path ?? "";
+      if (foundOld && oldParent === newParent) {
         draftsStore.update((_drafts) => {
           return _drafts.map((d) => {
             if (
@@ -497,7 +509,7 @@ export class StoreVaultSync {
         const newDraft = drafts.find((d) => {
           return (
             d.format === "scenes" &&
-            sceneFolderPath(d, this.vault) === file.parent.path
+            sceneFolderPath(d, this.vault) === newParent
           );
         });
         if (newDraft) {
@@ -875,8 +887,12 @@ export class StoreVaultSync {
         longformEntry["autocompileMinutes"]
       );
       const ignoredFiles = (longformEntry["ignoredFiles"] ?? []) as string[];
+      const projectFolder = projectFolderPath(
+        { vaultPath: fileWithMetadata.file.path },
+        this.vault
+      );
       const normalizedSceneFolder = normalizePath(
-        `${fileWithMetadata.file.parent.path}/${sceneFolder}`
+        `${projectFolder}/${sceneFolder}`
       );
 
       let filenamesInSceneFolder: string[] = [];

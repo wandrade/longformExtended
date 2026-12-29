@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TFile, type App } from "obsidian";
+import { TFile, type App, type Vault } from "obsidian";
 import { get, writable } from "svelte/store";
 
 import {
@@ -11,12 +11,15 @@ import {
   draftTitle,
   formatSceneNumber,
   indentedScenesToArrays,
+  insertScene,
   numberScenes,
   setDraftOnFrontmatterObject,
 } from "src/model/draft-utils";
+import { pluginSettings } from "src/model/stores";
 import {
   DEFAULT_KANBAN_INCLUDE_PLOTS,
   DEFAULT_PLOT_GRID_PLOTS_DIR,
+  DEFAULT_SETTINGS,
   type Draft,
   type MultipleSceneDraft,
   type SingleSceneDraft,
@@ -584,5 +587,143 @@ describe("addUnknownScenes", () => {
       { title: "New One", indent: 0 },
     ]);
     expect(frontmatter.size).toBe(0);
+  });
+});
+
+describe("insertScene", () => {
+  function makeInsertWorld() {
+    const files = new Map<string, TFile>();
+    const frontmatter = new Map<string, Record<string, unknown>>();
+    const vault = {
+      getAbstractFileByPath: (path: string) => files.get(path) ?? null,
+      adapter: {
+        exists: async (path: string) => files.has(path),
+      },
+      createFolder: async (): Promise<void> => undefined,
+      create: async (path: string) => {
+        const file = Object.assign(new TFile(), { path });
+        files.set(path, file);
+        return file;
+      },
+    };
+    const app = {
+      vault,
+      fileManager: {
+        processFrontMatter: async (
+          file: TFile,
+          callback: (data: Record<string, unknown>) => void
+        ) => {
+          const data = frontmatter.get(file.path) ?? {};
+          callback(data);
+          frontmatter.set(file.path, data);
+        },
+      },
+    } as unknown as App;
+    return {
+      app,
+      vault: vault as unknown as Vault,
+      files,
+      frontmatter,
+    };
+  }
+
+  function makeInsertDraft(
+    overrides: Partial<MultipleSceneDraft> = {}
+  ): MultipleSceneDraft {
+    return makeSceneDraft({
+      scenes: [
+        { title: "Act 1", indent: 0 },
+        { title: "Scene 1", indent: 1 },
+      ],
+      kanbanEnabled: false,
+      timelineEnabled: false,
+      ...overrides,
+    });
+  }
+
+  it("inserts before a valid relative scene, copying its indent", async () => {
+    const { app, vault } = makeInsertWorld();
+    const draft = makeInsertDraft();
+    const store = writable<Draft[]>([draft]);
+
+    await insertScene(app, store, draft, "Scene 0", vault, {
+      at: "before",
+      relativeTo: 1,
+    }, false);
+
+    expect((get(store)[0] as MultipleSceneDraft).scenes).toEqual([
+      { title: "Act 1", indent: 0 },
+      { title: "Scene 0", indent: 1 },
+      { title: "Scene 1", indent: 1 },
+    ]);
+  });
+
+  it("appends when relativeTo is null", async () => {
+    const { app, vault, files } = makeInsertWorld();
+    const draft = makeInsertDraft();
+    const store = writable<Draft[]>([draft]);
+
+    await insertScene(app, store, draft, "Orphan", vault, {
+      at: "before",
+      relativeTo: null,
+    }, false);
+
+    expect((get(store)[0] as MultipleSceneDraft).scenes).toEqual([
+      { title: "Act 1", indent: 0 },
+      { title: "Scene 1", indent: 1 },
+      { title: "Orphan", indent: 0 },
+    ]);
+    expect(files.has("Books/My/Scenes/Orphan.md")).toBe(true);
+  });
+
+  it("clamps a past-end relativeTo to the end with the last scene's indent", async () => {
+    const { app, vault, files } = makeInsertWorld();
+    const draft = makeInsertDraft();
+    const store = writable<Draft[]>([draft]);
+
+    await insertScene(app, store, draft, "Orphan", vault, {
+      at: "after",
+      relativeTo: 5,
+    }, false);
+
+    expect((get(store)[0] as MultipleSceneDraft).scenes).toEqual([
+      { title: "Act 1", indent: 0 },
+      { title: "Scene 1", indent: 1 },
+      { title: "Orphan", indent: 1 },
+    ]);
+    expect(files.has("Books/My/Scenes/Orphan.md")).toBe(true);
+  });
+
+  it("writes the clamped scene index when writeProperty is enabled", async () => {
+    pluginSettings.set({ ...DEFAULT_SETTINGS, writeProperty: true });
+    try {
+      const { app, vault, frontmatter } = makeInsertWorld();
+      const draft = makeInsertDraft();
+      const store = writable<Draft[]>([draft]);
+
+      await insertScene(app, store, draft, "Orphan", vault, {
+        at: "before",
+        relativeTo: 5,
+      }, false);
+
+      expect(frontmatter.get("Books/My/Scenes/Orphan.md")).toEqual({
+        "longform-order": 2,
+      });
+    } finally {
+      pluginSettings.set({ ...DEFAULT_SETTINGS });
+    }
+  });
+
+  it("does not create a note when the draft is not in the store", async () => {
+    const { app, vault, files } = makeInsertWorld();
+    const draft = makeInsertDraft();
+    const store = writable<Draft[]>([]);
+
+    await insertScene(app, store, draft, "Orphan", vault, {
+      at: "end",
+      relativeTo: null,
+    }, false);
+
+    expect(files.size).toBe(0);
   });
 });

@@ -10,7 +10,9 @@ import {
 import { ConcatenateTextStep } from "../../../src/compile/steps/concatenate-text";
 import { PrependTitleStep } from "../../../src/compile/steps/prepend-title";
 import { RemoveCommentsStep } from "../../../src/compile/steps/remove-comments";
+import { RemoveLinksStep } from "../../../src/compile/steps/remove-links";
 import { RemoveStrikethroughsStep } from "../../../src/compile/steps/remove-strikethroughs";
+import { RemoveTasksStep } from "../../../src/compile/steps/remove-tasks";
 import { StripFrontmatterStep } from "../../../src/compile/steps/strip-frontmatter";
 import {
   resolveWriteToNoteOutputSelection,
@@ -95,6 +97,32 @@ describe("PrependTitleStep", () => {
     );
 
     expect(compiled[0].contents).toBe("Scene One-$2 Body");
+  });
+
+  it("treats an empty repeat group as empty text", () => {
+    const compiled = compileScenes(
+      PrependTitleStep,
+      [scene("Scene One", "Body")],
+      { format: "$3{}", separator: " " }
+    );
+
+    expect(compiled[0].contents).toBe(" Body");
+  });
+
+  it("rejects manuscript input or a non-scene kind", () => {
+    expect(() =>
+      PrependTitleStep.compile(
+        { contents: "Body" },
+        context(CompileStepKind.Scene, PrependTitleStep.optionValues)
+      )
+    ).toThrow(/expected "scene\[\]"/);
+
+    expect(() =>
+      PrependTitleStep.compile(
+        [scene("Scene One", "Body")],
+        context(CompileStepKind.Manuscript, PrependTitleStep.optionValues)
+      )
+    ).toThrow(/expected "scene\[\]"/);
   });
 });
 
@@ -249,6 +277,44 @@ describe("AddFrontmatterStep", () => {
       )
     ).toThrow();
   });
+
+  it("rejects array input when the step kind is manuscript", () => {
+    expect(() =>
+      AddFrontmatterStep.compile(
+        [scene("One", "Body")],
+        context(CompileStepKind.Manuscript, { frontmatter: "" })
+      )
+    ).toThrow(/expected "manuscript"/);
+  });
+});
+
+describe("dual-kind step input validation", () => {
+  const steps = [
+    RemoveCommentsStep,
+    RemoveLinksStep,
+    RemoveStrikethroughsStep,
+    RemoveTasksStep,
+    StripFrontmatterStep,
+  ];
+
+  it("rejects manuscript input for scene kind", () => {
+    for (const step of steps) {
+      expect(() =>
+        step.compile({ contents: "Body" }, context(CompileStepKind.Scene))
+      ).toThrow(/expected "scene\[\]"/);
+    }
+  });
+
+  it("rejects scene input for manuscript kind", () => {
+    for (const step of steps) {
+      expect(() =>
+        step.compile(
+          [scene("One", "Body")],
+          context(CompileStepKind.Manuscript)
+        )
+      ).toThrow(/expected "manuscript"/);
+    }
+  });
 });
 
 describe("WriteToNoteStep Markdown and EPUB", () => {
@@ -272,6 +338,31 @@ describe("WriteToNoteStep Markdown and EPUB", () => {
       (option) => option.id === "output-markdown"
     );
     expect(markdown?.default).toBe(true);
+  });
+
+  it("rejects an incomplete relative target instead of crashing", async () => {
+    await expect(
+      WriteToNoteStep.compile(
+        { contents: "Body" },
+        context(CompileStepKind.Manuscript, { target: "." })
+      )
+    ).rejects.toThrow("Invalid path for Save as Note.");
+  });
+
+  it("rejects non-manuscript input", async () => {
+    await expect(
+      WriteToNoteStep.compile(
+        [scene("One", "Body")],
+        context(CompileStepKind.Manuscript, { target: "manuscript.md" })
+      )
+    ).rejects.toThrow(/expected "manuscript"/);
+
+    await expect(
+      WriteToNoteStep.compile(
+        { contents: "Body" },
+        context(CompileStepKind.Scene, { target: "manuscript.md" })
+      )
+    ).rejects.toThrow("Cannot write non-manuscript as note.");
   });
 
   it("preserves EPUB formatting, blocks, lists and images", () => {

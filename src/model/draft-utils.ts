@@ -1,4 +1,4 @@
-import { App, TFile, Vault } from "obsidian";
+import { TFile, type App, type Vault } from "obsidian";
 import { get, type Writable } from "svelte/store";
 
 import {
@@ -217,40 +217,50 @@ export async function insertScene(
   location: SceneInsertionLocation,
   open: boolean
 ) {
-  const newScenePath = scenePath(sceneName, draft, vault);
-
-  if (!newScenePath || !draft || draft.format !== "scenes") {
+  if (!draft || draft.format !== "scenes") {
     return;
   }
 
+  const newScenePath = scenePath(sceneName, draft, vault);
+  if (!newScenePath) {
+    return;
+  }
+
+  let insertedIndex = -1;
   draftsStore.update((allDrafts) => {
     return allDrafts.map((d) => {
-      if (d.vaultPath === draft.vaultPath && d.format === "scenes") {
-        if (location.at === "end") {
-          d.scenes = [...d.scenes, { title: sceneName, indent: 0 }];
-        } else {
-          const relativeScene = d.scenes[location.relativeTo];
-          const index =
+      if (d.vaultPath !== draft.vaultPath || d.format !== "scenes") {
+        return d;
+      }
+      if (location.at === "end") {
+        d.scenes = [...d.scenes, { title: sceneName, indent: 0 }];
+        insertedIndex = d.scenes.length - 1;
+      } else {
+        let index = d.scenes.length;
+        let indent = 0;
+        if (location.relativeTo !== null) {
+          const relativeScene =
+            d.scenes[location.relativeTo] ??
+            d.scenes[d.scenes.length - 1];
+          indent = relativeScene ? relativeScene.indent : 0;
+          index =
             location.at === "before"
               ? location.relativeTo
               : location.relativeTo + 1;
-          d.scenes.splice(index, 0, {
-            title: sceneName,
-            indent: relativeScene.indent,
-          });
+          index = Math.max(0, Math.min(index, d.scenes.length));
         }
+        d.scenes.splice(index, 0, { title: sceneName, indent });
+        insertedIndex = index;
       }
       return d;
     });
   });
 
-  await createScene(
-    app,
-    newScenePath,
-    draft.scenes.findIndex((s) => s.title === sceneName),
-    draft,
-    open
-  );
+  if (insertedIndex < 0) {
+    return;
+  }
+
+  await createScene(app, newScenePath, insertedIndex, draft, open);
 }
 
 export type NestedStringArray = (string | NestedStringArray)[];

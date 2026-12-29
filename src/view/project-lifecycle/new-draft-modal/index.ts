@@ -1,8 +1,8 @@
-import { App, Modal, normalizePath } from "obsidian";
+import { type App, Modal, normalizePath } from "obsidian";
 import { insertDraftIntoFrontmatter } from "src/model/draft-utils";
 import { scenePath, scenePathForFolder } from "src/model/scene-navigation";
 import { selectedDraft, selectedDraftVaultPath } from "src/model/stores";
-import type { Draft, MultipleSceneDraft } from "src/model/types";
+import type { Draft, IndentedScene, MultipleSceneDraft } from "src/model/types";
 import { get } from "svelte/store";
 import NewDraftModal from "./NewDraftModal.svelte";
 import { appContext } from "src/view/utils";
@@ -15,7 +15,12 @@ export default class NewDraftModalContainer extends Modal {
   onOpen(): void {
     const { contentEl } = this;
 
-    const title = get(selectedDraft).title;
+    const draft = get(selectedDraft);
+    if (!draft) {
+      this.close();
+      return;
+    }
+    const title = draft.title;
 
     contentEl.createEl("h1", { text: `New Draft of ${title}` }, (el) => {
       el.setCssProps({ margin: "0 0 var(--size-4-4) 0" });
@@ -80,7 +85,7 @@ export default class NewDraftModalContainer extends Modal {
             characters: [],
             noteGroups: draft.noteGroups.map((group) => ({
               ...group,
-              entries: [],
+              entries: [] as IndentedScene[],
             })),
           };
           await insertDraftIntoFrontmatter(this.app, newVaultPath, newDraft);

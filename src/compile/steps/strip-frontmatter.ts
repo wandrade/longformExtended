@@ -1,10 +1,9 @@
-import type {
-  CompileContext,
-  CompileInput,
-  CompileManuscriptInput,
-  CompileSceneInput,
-} from "..";
-import { CompileStepKind, makeBuiltinStep } from "./abstract-compile-step";
+import type { CompileContext, CompileInput } from "..";
+import {
+  CompileStepKind,
+  makeBuiltinStep,
+  typeMismatchError,
+} from "./abstract-compile-step";
 
 const FRONTMATTER_REGEX = /^---\n(?<yaml>(?:.*?\n)*?)---/m;
 
@@ -23,7 +22,10 @@ export const StripFrontmatterStep = makeBuiltinStep({
   },
   compile(input: CompileInput, context: CompileContext): CompileInput {
     if (context.kind === CompileStepKind.Scene) {
-      return (input as CompileSceneInput[]).map((sceneInput) => {
+      if (!Array.isArray(input)) {
+        throw typeMismatchError("scene[]", context.kind, context);
+      }
+      return input.map((sceneInput) => {
         const contents = stripFrontmatter(sceneInput.contents);
         return {
           ...sceneInput,
@@ -31,9 +33,12 @@ export const StripFrontmatterStep = makeBuiltinStep({
         };
       });
     } else {
+      if (Array.isArray(input)) {
+        throw typeMismatchError("manuscript", context.kind, context);
+      }
       return {
-        ...(input as CompileManuscriptInput),
-        contents: stripFrontmatter((input as CompileManuscriptInput).contents),
+        ...input,
+        contents: stripFrontmatter(input.contents),
       };
     }
   },

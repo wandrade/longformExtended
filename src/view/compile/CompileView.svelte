@@ -1,5 +1,4 @@
 <script lang="ts">
-  // @ts-nocheck
   import type Sortable from "sortablejs";
   import { Notice, type Vault } from "obsidian";
 
@@ -14,7 +13,7 @@
     calculateWorkflow,
   } from "src/compile";
   import { getContext, onMount, onDestroy } from "svelte";
-  import debounce, { type DebouncedFunc } from "lodash/debounce";
+  import { debounce, type DebouncedFunc } from "lodash-es";
   import {
     drafts,
     selectedDraft,
@@ -40,6 +39,11 @@
   let workflowInput: HTMLElement;
   let allWorkflowNames: string[] = [];
   let currentWorkflowName: string | null = null;
+  let activeWorkflow: Workflow | null = null;
+  $: activeWorkflow =
+    currentWorkflowName !== null
+      ? $workflows[currentWorkflowName] ?? null
+      : null;
   let compileStatus: HTMLElement;
   let defaultCompileStatus: string;
   let isDeletingWorkflow = false;
@@ -59,11 +63,11 @@
     void workflowSync?.sync();
   });
 
-  let currentDraftIndex: number;
+  let currentDraftIndex = -1;
   $: {
-    currentDraftIndex =
-      $selectedDraft &&
-      $drafts.findIndex((d) => d.vaultPath === $selectedDraft.vaultPath);
+    currentDraftIndex = $selectedDraft
+      ? $drafts.findIndex((d) => d.vaultPath === $selectedDraft.vaultPath)
+      : -1;
   }
 
   // WORKFLOW MANAGEMENT
@@ -228,15 +232,14 @@
   }
 
   function selectedWorkflow(event: Event) {
-    // @ts-ignore
-    const title = event.target.value;
+    const title = (event.target as HTMLSelectElement).value;
     $drafts[currentDraftIndex].workflow = title;
   }
 
   const showCompileActionsMenu: (
     x: number,
     y: number,
-    currentWorkflowName: string,
+    currentWorkflowName: string | null,
     action: (type: "new" | "rename" | "delete") => void
   ) => void = getContext("showCompileActionsMenu");
 
@@ -247,17 +250,23 @@
       await workflowSync?.sync();
       workflowInputState = "new";
     } else if (type == "rename") {
+      if (!currentWorkflowName || !workflowExists(currentWorkflowName)) {
+        return;
+      }
       workflowInputValue = currentWorkflowName;
       workflowInputState = "rename";
     } else if (type == "delete") {
+      if (!currentWorkflowName || !workflowExists(currentWorkflowName)) {
+        return;
+      }
+      const toDelete = currentWorkflowName;
       showConfirmModal(
-        `Delete ${currentWorkflowName}?`,
+        `Delete ${toDelete}?`,
         "Really delete this workflow? This can’t be undone.",
         "Delete",
         () => {
           isDeletingWorkflow = true;
 
-          const toDelete = currentWorkflowName;
           const remaining = allWorkflowNames.filter((n) => n != toDelete);
 
           void workflowSync
@@ -294,12 +303,22 @@
       }
       const result = await workflowSync?.createWorkflow(name);
       if (!result?.ok) {
-        new Notice(`Could not create workflow "${name}".`);
+        new Notice(
+          result?.reason === "exists"
+            ? `A workflow named "${name}" already exists.`
+            : `Could not create workflow "${name}".`
+        );
         return;
       }
       $drafts[currentDraftIndex].workflow = name;
     } else if (workflowInputState == "rename") {
-      if (currentWorkflowName && currentWorkflowName !== name) {
+      // A workflow renamed or deleted elsewhere is left alone and the input
+      // closes instead of reporting an error.
+      if (
+        currentWorkflowName &&
+        workflowExists(currentWorkflowName) &&
+        currentWorkflowName !== name
+      ) {
         if (workflowExists(name)) {
           new Notice(`A workflow named "${name}" already exists.`);
           return;
@@ -308,11 +327,17 @@
           currentWorkflowName,
           name
         );
-        if (!result?.ok) {
-          new Notice(`Could not rename to "${name}".`);
+        if (!result?.ok && result?.reason !== "missing") {
+          new Notice(
+            result?.reason === "exists"
+              ? `A workflow named "${name}" already exists.`
+              : `Could not rename to "${name}".`
+          );
           return;
         }
-        $drafts[currentDraftIndex].workflow = name;
+        if (result?.ok) {
+          $drafts[currentDraftIndex].workflow = name;
+        }
       }
     }
     workflowInputValue = "";
@@ -373,7 +398,7 @@
     if ($currentWorkflow) {
       [validation, calculatedKinds] = calculateWorkflow(
         $currentWorkflow,
-        $selectedDraft.format === "scenes"
+        $selectedDraft?.format === "scenes"
       );
     } else {
       validation = VALID;
@@ -411,6 +436,9 @@
     animation: 150,
     ghostClass: "step-ghost",
     dragClass: "step-drag",
+    // Let inputs handle the pointer themselves instead of dragging the step.
+    filter: "input, textarea",
+    preventOnFilter: false,
   };
 
   // Called when sorting ends an the item order has been updated.
@@ -466,6 +494,9 @@
     statusCallback: (status: CompileStatus) => void
   ) => Vault = getContext("compile");
   function doCompile() {
+    if (!$selectedDraft || !$currentWorkflow) {
+      return;
+    }
     saveOptions.flush();
     compile(
       $selectedDraft,
@@ -524,14 +555,17 @@
               showCompileActionsMenu(
                 rect.x,
                 rect.y,
-                currentWorkflowName,
+                // Without a name, the menu only offers to add a workflow.
+                currentWorkflowName && activeWorkflow
+                  ? currentWorkflowName
+                  : null,
                 workflowAction
               );
             }}>▼</button
           >
         {/if}
       </div>
-      {#if $workflows[currentWorkflowName]}
+      {#if activeWorkflow}
         <div>
           <AutoTextArea
             placeholder="Click here to leave a description of your workflow…"
@@ -542,7 +576,7 @@
         </div>
       {/if}
     </div>
-    {#if $workflows[currentWorkflowName]}
+    {#if activeWorkflow}
       {#key currentWorkflowName}
       <div>
         <SortableList
@@ -554,7 +588,7 @@
         >
           <CompileStepView
             ordinal={item.index + 1}
-            step={$workflows[currentWorkflowName].steps[item.index]}
+            step={activeWorkflow.steps[item.index]}
             on:removeStep={() => {
               void editSteps(
                 currentWorkflowName,

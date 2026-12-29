@@ -31,8 +31,8 @@ export type NotesTab = NoteGroupKey;
 export const selectedNotesTab = writable<NotesTab>("scenes");
 
 const statsFor = (
-  file: TFile,
-  draft: Draft,
+  file: TFile | null,
+  draft: Draft | null,
   drafts: Draft[],
   wordCounts: DraftWordCounts
 ): SceneWordStats | null => {

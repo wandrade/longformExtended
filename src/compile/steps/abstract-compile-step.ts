@@ -85,8 +85,8 @@ export type CompileSceneInput = {
   name: string;
   /** The text contents of the scene (including frontmatter, if present and not stripped by a previous step) */
   contents: string;
-  /** Any metadata provided by Obsidian about this file. */
-  metadata: CachedMetadata;
+  /** Any metadata provided by Obsidian about this file, if cached. */
+  metadata: CachedMetadata | null;
   /** The 0-based indentation of the scene, if this scene belongs to a multi-scene project. */
   indentationLevel?: number;
   /** The array of numbers corresponding to this scene’s “number,” e.g. `1.1.2`, if this scene belongs to a multi-scene project. */

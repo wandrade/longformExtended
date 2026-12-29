@@ -1,5 +1,5 @@
 import { normalizePath, type App, type TFile } from "obsidian";
-import { isEqual } from "lodash";
+import { isEqual } from "lodash-es";
 import { get, type Writable } from "svelte/store";
 
 import { applyDefaultKanbanStatus } from "./kanban-status";

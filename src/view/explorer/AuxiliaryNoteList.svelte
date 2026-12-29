@@ -1,7 +1,7 @@
 <script lang="ts">
   import type Sortable from "sortablejs";
   import { getContext } from "svelte";
-  import { Keymap, Platform, type PaneType, type TFile } from "obsidian";
+  import { Keymap, Platform, TFile, type PaneType } from "obsidian";
 
   import { activeFile } from "../stores";
   import { drafts, selectedDraft } from "src/model/stores";
@@ -89,7 +89,7 @@
   // INDENTATION & COLLAPSING
   let ghostIndent = 0;
   let draggingIndent = 0;
-  let draggingID: string = null;
+  let draggingID: string | null = null;
 
   let isSorting = false;
   const sortableOptions: Sortable.Options = {
@@ -206,24 +206,25 @@
       if (!(innerElement instanceof HTMLElement)) {
         return;
       }
-      originalName = innerElement.dataset.itemName;
+      originalName = innerElement.dataset.itemName ?? null;
       setTimeout(() => selectElementContents(innerElement), 0);
     });
   }
 
   function onKeydown(event: KeyboardEvent) {
+    const draft = $selectedDraft;
     if (
       editingPath &&
       event.target instanceof HTMLElement &&
-      $selectedDraft &&
-      $selectedDraft.format === "scenes"
+      draft &&
+      draft.format === "scenes"
     ) {
       const newName = event.target.innerText.trim();
       if (event.key === "Enter") {
         if (newName.length > 0 && newName !== originalName) {
           const path = scenePathForFolder(
             newName,
-            auxiliaryFolder(app, $selectedDraft, kind)
+            auxiliaryFolder(app, draft, kind)
           );
           const file = app.vault.getAbstractFileByPath(editingPath);
           if (file instanceof TFile) {
@@ -242,7 +243,7 @@
   }
 
   function onBlur(event: FocusEvent) {
-    if (event.target instanceof HTMLElement) {
+    if (event.target instanceof HTMLElement && originalName !== null) {
       event.target.innerText = originalName;
     }
     editingPath = null;

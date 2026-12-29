@@ -1,13 +1,9 @@
-import type {
-  CompileContext,
-  CompileInput,
-  CompileManuscriptInput,
-  CompileSceneInput,
-} from "..";
+import type { CompileContext, CompileInput } from "..";
 import {
   CompileStepKind,
   makeBuiltinStep,
   CompileStepOptionType,
+  typeMismatchError,
 } from "./abstract-compile-step";
 
 export const RemoveLinksStep = makeBuiltinStep({
@@ -51,7 +47,10 @@ export const RemoveLinksStep = makeBuiltinStep({
     };
 
     if (context.kind === CompileStepKind.Scene) {
-      return (input as CompileSceneInput[]).map((sceneInput) => {
+      if (!Array.isArray(input)) {
+        throw typeMismatchError("scene[]", context.kind, context);
+      }
+      return input.map((sceneInput) => {
         const contents = replaceLinks(sceneInput.contents);
         return {
           ...sceneInput,
@@ -59,10 +58,12 @@ export const RemoveLinksStep = makeBuiltinStep({
         };
       });
     } else {
-      const manuscriptInput = input as CompileManuscriptInput;
+      if (Array.isArray(input)) {
+        throw typeMismatchError("manuscript", context.kind, context);
+      }
       return {
-        ...manuscriptInput,
-        contents: replaceLinks(manuscriptInput.contents),
+        ...input,
+        contents: replaceLinks(input.contents),
       };
     }
   },

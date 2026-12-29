@@ -14,7 +14,7 @@
   import Disclosure from "../components/Disclosure.svelte";
   import { formatSceneNumber, numberScenes } from "src/model/draft-utils";
   import type { UndoManager } from "src/view/undo/undo-manager";
-  import { cloneDeep } from "lodash";
+  import { cloneDeep } from "lodash-es";
   import { scenePath } from "src/model/scene-navigation";
   import { selectElementContents, useApp } from "../utils";
   import { addAll, addScene, ignoreAll, ignoreScene } from "./scene-menu-items";
@@ -60,7 +60,7 @@
   // INDENTATION & COLLAPSING
   let ghostIndent = 0;
   let draggingIndent = 0;
-  let draggingID: string = null;
+  let draggingID: string | null = null;
 
   function itemsFromScenes(
     indentedScenes: IndentedScene[],
@@ -118,7 +118,11 @@
   };
 
   function itemOrderChanged(event: CustomEvent<SceneItem[]>) {
-    if (currentDraftIndex >= 0 && $selectedDraft.format === "scenes") {
+    if (
+      currentDraftIndex >= 0 &&
+      $selectedDraft &&
+      $selectedDraft.format === "scenes"
+    ) {
       const scenes: IndentedScene[] = entriesFromItemOrder(
         event.detail,
         draggingID,
@@ -169,6 +173,7 @@
       if (
         Platform.isMobile &&
         sceneItem.collapsible &&
+        $activeFile &&
         sceneItem.path === $activeFile.path
       ) {
         collapseItem(item.id);
@@ -198,7 +203,7 @@
     const { x, y } = event;
     let element = document.elementFromPoint(x, y);
     // If the scene name has been right-clicked grab the parent instead.
-    if (element.id.startsWith("longform-extended-scene-")) {
+    if (element && element.id.startsWith("longform-extended-scene-")) {
       element = element.parentElement;
     }
     const scenePath =
@@ -209,6 +214,9 @@
     onContextClick(scenePath, x, y, () => {
       if (element && element instanceof HTMLElement) {
         const path = element.dataset.scenePath;
+        if (!path) {
+          return;
+        }
         editingPath = path;
         const innerElement = activeDocument.querySelector(
           `[data-item-path='${path}']`
@@ -216,24 +224,28 @@
         if (!(innerElement instanceof HTMLElement)) {
           return;
         }
-        originalName = innerElement.dataset.itemName;
+        originalName = innerElement.dataset.itemName ?? null;
         setTimeout(() => selectElementContents(innerElement), 0);
       }
     });
   }
 
   function onKeydown(event: KeyboardEvent) {
+    const draft = $selectedDraft;
     if (
       editingPath &&
       event.target instanceof HTMLElement &&
-      $selectedDraft.format === "scenes"
+      draft &&
+      draft.format === "scenes"
     ) {
       const newName = event.target.innerText;
       if (event.key === "Enter") {
         // Rename file
-        const newPath = scenePath(newName, $selectedDraft, app.vault);
+        const newPath = scenePath(newName, draft, app.vault);
         const file = app.vault.getAbstractFileByPath(editingPath);
-        app.fileManager.renameFile(file, newPath);
+        if (file instanceof TFile) {
+          app.fileManager.renameFile(file, newPath);
+        }
         editingPath = null;
         originalName = null;
         return false;
@@ -246,7 +258,7 @@
   }
 
   function onBlur(event: FocusEvent) {
-    if (event.target instanceof HTMLElement) {
+    if (event.target instanceof HTMLElement && originalName !== null) {
       event.target.innerText = originalName;
     }
     editingPath = null;

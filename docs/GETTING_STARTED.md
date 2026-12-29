@@ -122,11 +122,21 @@ presents them as versions of the same project.
   the same value as the existing project.
 - **Rename a draft:** right-click it in the **Project** tab and choose Rename, or
   set `draftTitle` in the index file's `longform` frontmatter.
+- **Sort drafts:** drafts within a project are ordered by name—their
+  `draftTitle` if set, or their index file path otherwise. Use the sort button
+  at the top of the **Drafts** section in the **Project** tab to switch between
+  A to Z (the default) and Z to A. The choice applies to every project in the
+  pane and is saved with the pane.
 - Each draft has its own index file, scenes, project settings, word counts, and
   last-used compile workflow.
 
-`title` groups drafts, and `draftTitle` is the label shown in the pane. See
-[The Index File](./INDEX_FILE.md) for both fields.
+Selecting a project with multiple drafts opens the draft with the greatest
+name—the newest, if you name drafts by date. The **Jump to Project** command
+lists a project's drafts in the same order as the **Project** tab.
+
+`title` groups drafts, and `draftTitle` is the label shown in the pane and the
+name drafts are sorted by. See [The Index File](./INDEX_FILE.md) for both
+fields.
 
 ## What Longform Extended Is Not
 

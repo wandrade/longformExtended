@@ -1,15 +1,25 @@
 <script context="module" lang="ts">
-  import { toInteger } from "lodash";
+  import { toInteger } from "lodash-es";
 
   import { getDragX } from "./drag-utils";
+
+  type IndentOptions = {
+    indentWidth: number;
+    onIndentChange: (
+      dragID: string | null,
+      itemIndex: number,
+      newIndent: number,
+      indentWidth: number
+    ) => void;
+  };
 
   function IndentPlugin() {
     let initialIndent = 0;
     let currentIndent = 0;
     let initialX = 0;
-    let dragID: string = null;
+    let dragID: string | null = null;
 
-    function Indent() {
+    function Indent(this: { defaults: IndentOptions }) {
       this.defaults = {
         indentWidth: 32,
         onIndentChange: () => {},
@@ -17,11 +27,11 @@
     }
 
     Indent.prototype = {
-      dragStart(e: any) {
+      dragStart(this: { options: IndentOptions }, e: any) {
         initialX = getDragX(e.originalEvent ?? e);
         initialIndent = toInteger(e.dragEl.dataset["indent"]);
         currentIndent = initialIndent;
-        dragID = e.dragEl.dataset["id"];
+        dragID = e.dragEl.dataset["id"] ?? null;
       },
       dragOver(e: any) {
         const x = getDragX(e.originalEvent ?? e) - initialX;
@@ -49,8 +59,9 @@
     });
   }
 
-  // @ts-ignore
-  Sortable.mount(new IndentPlugin());
+  // IndentPlugin() returns the plugin constructor; calling it without new
+  // yields the same object as `new` would while keeping strict types happy.
+  Sortable.mount(IndentPlugin());
 </script>
 
 <script lang="ts">
@@ -122,7 +133,8 @@
     sortableOptions.store.set = (sortable: SortableType) => {
       const sortedItems = sortable
         .toArray()
-        .map((k) => items.find((i) => i.id === k));
+        .map((k) => items.find((i) => i.id === k))
+        .filter((i): i is T => i !== undefined);
       dispatcher("orderChanged", sortedItems);
       oldStoreSet(sortable);
     };
