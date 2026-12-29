@@ -14,6 +14,7 @@
   import StatusView from "./StatusView.svelte";
   import NotesSubTab from "./NotesSubTab.svelte";
   import { noteGroupDescriptors } from "src/model/note-groups";
+  import { fitTabs } from "./fit-tabs";
   import type { AuxiliaryNoteKind } from "src/model/auxiliary-notes";
   import Tab from "./Tab.svelte";
 
@@ -71,7 +72,7 @@
       </div>
       <div>
         <div class="tabs">
-          <div class="tab-list">
+          <div class="tab-list" use:fitTabs>
             <Tab tab="Notes" />
             <Tab tab="Project" />
             <Tab tab="Compile" />
@@ -79,7 +80,7 @@
         </div>
         {#if $selectedTab === "Notes"}
           <div class="tab-panel-container">
-            <div class="sub-tab-list">
+            <div class="sub-tab-list" use:fitTabs>
               {#each noteGroups as group (group.key)}
                 <NotesSubTab tab={group.key} />
               {/each}
@@ -105,7 +106,7 @@
     {:else if $selectedDraft}
       <div>
         <div class="tabs">
-          <div class="tab-list">
+          <div class="tab-list" use:fitTabs>
             <Tab tab="Project" />
             <Tab tab="Compile" />
           </div>
@@ -164,11 +165,15 @@
   }
 
   .tab-list {
+    display: flex;
+    flex-wrap: wrap;
     margin: 0;
     font-size: 0; /* To remove spacing between tabs */
   }
 
   .sub-tab-list {
+    display: flex;
+    flex-wrap: wrap;
     margin: 0 0 var(--size-4-2) 0;
     padding-bottom: var(--size-4-1);
     border-bottom: 1px solid var(--background-modifier-border);

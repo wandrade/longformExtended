@@ -12,8 +12,11 @@
 </script>
 
 <button
+  type="button"
   class="sub-tab-button"
   class:selected={$selectedNotesTab === tab}
+  aria-label={label}
+  title={label}
   on:click={() => selectedNotesTab.set(tab)}
 >
   {#if tab == "scenes"}
@@ -28,6 +31,7 @@
       stroke-linecap="round"
       stroke-linejoin="round"
       class="clickable-icon lucide lucide-gallery-horizontal-end"
+      aria-hidden="true"
       ><path d="M2 7v10" /><path d="M6 5v14" /><rect
         width="12"
         height="18"
@@ -49,6 +53,7 @@
       stroke-linecap="round"
       stroke-linejoin="round"
       class="clickable-icon lucide lucide-git-branch"
+      aria-hidden="true"
       ><line x1="6" x2="6" y1="3" y2="15" /><circle cx="18" cy="6" r="3" /><circle
         cx="6"
         cy="18"
@@ -68,6 +73,7 @@
       stroke-linecap="round"
       stroke-linejoin="round"
       class="clickable-icon lucide lucide-users"
+      aria-hidden="true"
       ><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle
         cx="9"
         cy="7"
@@ -77,11 +83,16 @@
       /></svg
     >
   {/if}
-  {label}
+  <span class="tab-label">{label}</span>
 </button>
 
 <style>
   .sub-tab-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    overflow: hidden;
     background: none;
     border: none;
     border-bottom: 2px solid transparent;
@@ -93,6 +104,22 @@
     font-size: var(--tab-font-size);
     font-weight: var(--tab-font-weight);
     white-space: nowrap;
+  }
+
+  .tab-label {
+    flex: 0 0 auto;
+    padding-left: 0.3em;
+    white-space: nowrap;
+  }
+
+  /* Compact mode keeps the label out of flow so fitTabs can still measure it
+     while the button renders as icon-only. */
+  :global([data-longform-tabs-compact]) .tab-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .sub-tab-button:hover {
