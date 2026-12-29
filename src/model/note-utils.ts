@@ -1,4 +1,4 @@
-import { last, sum } from "lodash";
+import { last, sum } from "lodash-es";
 import type { App, TFile } from "obsidian";
 
 import type { Draft, DraftWordCounts } from "./types";
@@ -28,7 +28,7 @@ function appInternals(app: App): ObsidianAppInternals {
 }
 
 export function fileNameFromPath(path: string): string {
-  return last(path.split("/")).split(".md")[0];
+  return (last(path.split("/")) ?? "").split(".md")[0];
 }
 
 /**
@@ -126,7 +126,7 @@ async function createWithTemplater(
     console.error(
       "[Longform Extended] Attempted to use Templater plugin while disabled."
     );
-    return;
+    return "";
   }
   const template = app.vault.getAbstractFileByPath(templatePath);
 
@@ -150,7 +150,7 @@ async function createWithTemplates(
     console.error(
       "[Longform Extended] Attempted to use core template plugin while disabled."
     );
-    return;
+    return "";
   }
   // Get template body
   const contents = await app.vault.adapter.read(templatePath);

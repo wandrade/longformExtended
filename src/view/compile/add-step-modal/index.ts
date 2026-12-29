@@ -1,4 +1,4 @@
-import { App, Modal } from "obsidian";
+import { type App, Modal } from "obsidian";
 
 import AddStepModal from "./AddStepModal.svelte";
 import { appContext } from "src/view/utils";

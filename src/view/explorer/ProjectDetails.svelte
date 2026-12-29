@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { last } from "lodash";
+  import { last } from "lodash-es";
   import { Notice, normalizePath } from "obsidian";
   import { draftForPath, projectFolderPath } from "src/model/scene-navigation";
   import {
@@ -16,6 +16,7 @@
     DEFAULT_PLOTS_DISPLAY_NAME,
     DEFAULT_SCENE_DISPLAY_NAME,
     defaultNoteGroupFolder,
+    isTimeframeFormat,
     type MultipleSceneDraft,
     type NoteGroup,
   } from "src/model/types";
@@ -61,8 +62,8 @@
         let titleInFrontmatter = true;
 
         if (newTitle.length === 0) {
-          newTitle = last(
-            _drafts[currentDraftIndex].vaultPath.split("/")
+          newTitle = (
+            last(_drafts[currentDraftIndex].vaultPath.split("/")) ?? ""
           ).split(".md")[0];
           titleInFrontmatter = false;
         }
@@ -334,7 +335,7 @@
       return;
     }
 
-    const root = app.vault.getAbstractFileByPath(draft.vaultPath).parent.path;
+    const root = projectFolderPath(draft, app.vault);
     const path = normalizePath(`${root}/${newFolder}`);
     const exists = await app.vault.adapter.exists(path);
     if (exists) {
@@ -410,8 +411,8 @@
   }
 
   function timeFormatChanged(event: Event) {
-    const value = (event.target as any).value;
-    if (value.length <= 0 || !$selectedDraft) {
+    const value = (event.target as HTMLSelectElement).value;
+    if (!isTimeframeFormat(value) || !$selectedDraft) {
       return;
     }
     drafts.update((allDrafts) =>
@@ -637,11 +638,12 @@
   let draftCount: number | null;
   let sceneCount: number | null;
   $: {
-    if ($selectedDraftWordCountStatus) {
+    if ($selectedDraftWordCountStatus && $selectedDraft) {
       const { scene, draft, project } = $selectedDraftWordCountStatus;
 
       projectCount = project;
-      draftCount = $projects[$selectedDraft.title].length > 1 ? draft : null;
+      draftCount =
+        ($projects[$selectedDraft.title]?.length ?? 0) > 1 ? draft : null;
       sceneCount = $selectedDraft.format === "scenes" ? scene : null;
     }
   }
@@ -650,7 +652,8 @@
   $: {
     if ($activeFile && $selectedDraft) {
       const draft = draftForPath($activeFile.path, $drafts);
-      showProgress = draft && draft.vaultPath === $selectedDraft.vaultPath;
+      showProgress =
+        !!draft && draft.vaultPath === $selectedDraft.vaultPath;
     }
   }
 
@@ -683,6 +686,14 @@
   const showNewDraftModal: () => void = getContext("showNewDraftModal");
   function onNewDraft() {
     showNewDraftModal();
+  }
+
+  const showDraftSortMenu: (x: number, y: number) => void = getContext(
+    "showDraftSortMenu"
+  );
+  function onSort(event: MouseEvent) {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    showDraftSortMenu(rect.left, rect.bottom);
   }
 </script>
 
@@ -802,7 +813,7 @@
             <input
               id="longform-extended-project-scene-template"
               type="text"
-              value={$selectedDraft.sceneTemplate}
+              value={$selectedDraft.sceneTemplate ?? ""}
               use:templateSuggest
               on:blur={sceneTemplateChanged}
             />
@@ -818,7 +829,7 @@
             <input
               id="longform-extended-project-plot-template"
               type="text"
-              value={$selectedDraft.plotTemplate}
+              value={$selectedDraft.plotTemplate ?? ""}
               use:templateSuggest
               on:blur={plotTemplateChanged}
             />
@@ -834,7 +845,7 @@
             <input
               id="longform-extended-project-character-template"
               type="text"
-              value={$selectedDraft.characterTemplate}
+              value={$selectedDraft.characterTemplate ?? ""}
               use:templateSuggest
               on:blur={characterTemplateChanged}
             />
@@ -1217,9 +1228,19 @@
         <Disclosure collapsed={!showDrafts} />
         <h4>Drafts</h4>
       </div>
-      <button type="button" on:click={onNewDraft}>
-        <Icon iconName="plus-with-circle" />
-      </button>
+      <div class="drafts-actions">
+        <button
+          type="button"
+          title="Sort drafts"
+          aria-label="Sort drafts"
+          on:click={onSort}
+        >
+          <Icon iconName="lucide-sort-asc" />
+        </button>
+        <button type="button" on:click={onNewDraft}>
+          <Icon iconName="plus-with-circle" />
+        </button>
+      </div>
     </div>
     {#if showDrafts}
       <DraftList />
@@ -1368,6 +1389,12 @@
 
   .drafts-title-container h4 {
     margin-right: var(--size-4-2);
+  }
+
+  .drafts-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-1);
   }
 
   .drafts-title-container button {

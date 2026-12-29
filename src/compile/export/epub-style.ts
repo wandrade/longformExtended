@@ -8,7 +8,7 @@ const DEFAULT_STYLE: EpubStyle = {
   epigraphSize: "1.5em",
 };
 
-function firstFontFamily(value: string | undefined): string | null {
+function firstFontFamily(value: string | null | undefined): string | null {
   if (!value) {
     return null;
   }

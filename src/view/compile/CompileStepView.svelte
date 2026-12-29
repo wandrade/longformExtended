@@ -1,5 +1,4 @@
 <script lang="ts">
-  // @ts-nocheck
   import {
     type CompileStep,
     CompileStepKind,
@@ -32,6 +31,11 @@
   $: if (step.id !== localStepId) {
     localStepId = step.id;
     values = valuesWithDefaults(step);
+  }
+
+  function optionValue(optionId: string): string {
+    const value = values[optionId];
+    return value === undefined || value === null ? "" : String(value);
   }
 
   function setOption(optionId: string, value: unknown) {
@@ -90,8 +94,10 @@
                 <input
                   id={step.id + "-" + option.id}
                   type="text"
-                  placeholder={option.default.replace(/\n/g, "\\n")}
-                  value={values[option.id] ?? ""}
+                  placeholder={typeof option.default === "string"
+                    ? option.default.replace(/\n/g, "\\n")
+                    : ""}
+                  value={optionValue(option.id)}
                   on:input={(event) =>
                     setOption(option.id, event.currentTarget.value)}
                 />
@@ -100,7 +106,7 @@
                 <textarea
                   id={step.id + "-" + option.id}
                   placeholder="key: value"
-                  value={values[option.id] ?? ""}
+                  value={optionValue(option.id)}
                   on:input={(event) =>
                     setOption(option.id, event.currentTarget.value)}
                 />

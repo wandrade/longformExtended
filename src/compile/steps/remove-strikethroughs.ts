@@ -1,10 +1,9 @@
-import type {
-  CompileContext,
-  CompileInput,
-  CompileManuscriptInput,
-  CompileSceneInput,
-} from "..";
-import { CompileStepKind, makeBuiltinStep } from "./abstract-compile-step";
+import type { CompileContext, CompileInput } from "..";
+import {
+  CompileStepKind,
+  makeBuiltinStep,
+  typeMismatchError,
+} from "./abstract-compile-step";
 
 const STRIKETHROUGH_REGEX = /~~(.*?)~~/gm;
 
@@ -18,19 +17,22 @@ export const RemoveStrikethroughsStep = makeBuiltinStep({
   },
   compile(input: CompileInput, context: CompileContext): CompileInput {
     if (context.kind === CompileStepKind.Scene) {
-      return (input as CompileSceneInput[]).map((sceneInput) => {
+      if (!Array.isArray(input)) {
+        throw typeMismatchError("scene[]", context.kind, context);
+      }
+      return input.map((sceneInput) => {
         return {
           ...sceneInput,
           contents: sceneInput.contents.replace(STRIKETHROUGH_REGEX, () => ""),
         };
       });
     } else {
+      if (Array.isArray(input)) {
+        throw typeMismatchError("manuscript", context.kind, context);
+      }
       return {
-        ...(input as CompileManuscriptInput),
-        contents: (input as CompileManuscriptInput).contents.replace(
-          STRIKETHROUGH_REGEX,
-          () => ""
-        ),
+        ...input,
+        contents: input.contents.replace(STRIKETHROUGH_REGEX, () => ""),
       };
     }
   },

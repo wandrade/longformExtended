@@ -33,7 +33,7 @@ export const ignoreScene = (fileName: string) => {
         (it) => it.title != fileName
       );
       (d[index] as MultipleSceneDraft).ignoredFiles = [
-        ...targetDraft.ignoredFiles,
+        ...(targetDraft.ignoredFiles ?? []),
         fileName,
       ];
       (d[index] as MultipleSceneDraft).unknownFiles =
@@ -60,7 +60,7 @@ export const ignoreAll = () => {
     drafts.update((d) => {
       const targetDraft = d[index] as MultipleSceneDraft;
       (d[index] as MultipleSceneDraft).ignoredFiles = [
-        ...targetDraft.ignoredFiles,
+        ...(targetDraft.ignoredFiles ?? []),
         ...targetDraft.unknownFiles,
       ];
       (d[index] as MultipleSceneDraft).unknownFiles = [];

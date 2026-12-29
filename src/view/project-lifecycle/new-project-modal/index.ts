@@ -1,4 +1,4 @@
-import { App, Modal, TFolder } from "obsidian";
+import { type App, Modal, type TFolder } from "obsidian";
 import { insertDraftIntoFrontmatter } from "src/model/draft-utils";
 import { selectedDraftVaultPath } from "src/model/stores";
 import {

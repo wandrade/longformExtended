@@ -1,4 +1,4 @@
-import { cloneDeep, isEqual } from "lodash";
+import { cloneDeep, isEqual } from "lodash-es";
 import { normalizePath, type App, type TFile } from "obsidian";
 import { get } from "svelte/store";
 import { deserializeWorkflow } from "src/compile/serialization";
@@ -165,7 +165,7 @@ export class WorkflowSync {
   }
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const next = this.queue.then(task, task);
-    this.queue = next.then<void>(() => undefined, () => undefined);
+    this.queue = next.then<void, void>(() => undefined, () => undefined);
     return next;
   }
   private async run(mutate?: MutateCallback): Promise<WorkflowMutationResult> {
@@ -263,7 +263,9 @@ export class WorkflowSync {
     let changed = false, failed = false;
     for (const draft of get(draftsStore) ?? []) {
       const file = this.app.vault.getAbstractFileByPath(draft.vaultPath) as TFile | null;
-      const fm = file ? (this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined) : undefined;
+      const fm: Record<string, unknown> | undefined = file
+        ? this.app.metadataCache.getFileCache(file)?.frontmatter
+        : undefined;
       if (!file || !fm) continue;
       const longform = fm["longform"], isObject = !!longform && typeof longform === "object";
       const isIndexLike = isObject || Array.isArray(fm["drafts"]);

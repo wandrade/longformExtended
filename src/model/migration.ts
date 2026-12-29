@@ -1,5 +1,5 @@
-import { last } from "lodash";
-import { App, normalizePath } from "obsidian";
+import { last } from "lodash-es";
+import { type App, normalizePath } from "obsidian";
 import { insertDraftIntoFrontmatter } from "./draft-utils";
 import { pluginSettings } from "./stores";
 import {
@@ -94,13 +94,13 @@ export async function migrate(
         const frontmatter = metadata.frontmatter as Record<string, unknown>;
         const workflow = (frontmatter["workflow"] ?? null) as string | null;
         const drafts = (frontmatter["drafts"] ?? []) as LegacyDraft[];
-        const title = last(projectPath.split("/"));
+        const title = last(projectPath.split("/")) ?? projectPath;
 
         const moveScenes = async (from: string, to: string) => {
           const { files } = await app.vault.adapter.list(from);
           for (const file of files) {
             if (file.endsWith(".md")) {
-              const fileName = last(file.split("/"));
+              const fileName = last(file.split("/")) ?? file;
               const toPath = normalizePath(`${to}/${fileName}`);
               await app.vault.adapter.rename(file, toPath);
             }

@@ -10,12 +10,17 @@ The `longform` frontmatter entry is how Longform Extended discovers, tracks, and
 | --- | --- | --- | --- |
 | format | `"single"` or `"scenes"` | Required | Whether this is a [single-](./SINGLE_SCENE_PROJECTS.md) or [multi-](./MULTIPLE_SCENE_PROJECTS.md) scene project. |
 | title | `string` | Index file name | The project title. Projects with the same title are grouped as drafts of one project. |
-| draftTitle | `string` | None | The draft’s display name in the Project tab and draft pickers. When absent, the draft’s vault path is shown. |
+| draftTitle | `string` | None | The draft’s display name in the Project tab and draft pickers. Drafts within a project are ordered by this name, falling back to the index file path. When absent, the draft’s vault path is shown. |
 | workflow | `string` | None | The last workflow selected for this draft in Compile. |
 | sceneFolder | `string` | `/` when absent | The folder holding the scenes, relative to the index file’s folder. New projects use `Scenes`. A leading `/` does not mean the vault root. |
 | scenes | nested `string[]` | `[]` | The scene tree. Each array level is one indentation level, as described in [Multi-scene projects](./MULTIPLE_SCENE_PROJECTS.md#scene-indentation--nesting). |
 | sceneTemplate | `string` | None | Template note for new scenes. |
 | ignoredFiles | `string[]` | `[]` | Scene names, without `.md`, that Longform Extended should not prompt to add. Wildcards are allowed. |
+
+Drafts within a project are ordered by `draftTitle`, falling back to the index
+file path; ties are broken by vault path. The order is ascending by default and
+can be switched from the **Drafts** section in the Project tab. See
+[Getting Started](./GETTING_STARTED.md#drafts-and-projects).
 
 ## Added Feature Settings
 

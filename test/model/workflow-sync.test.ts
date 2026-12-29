@@ -314,6 +314,19 @@ describe("renames", () => {
     expect(world.writes).toEqual([]);
     expect(world.mirrorWrites).toEqual([]);
   });
+  it("refuses a same-name rename and changes of a missing workflow without writing", async () => {
+    const live = workflow("Book", iso(-DAY_MS));
+    const world = createWorld({
+      data: { version: 3, workflows: { Book: live } },
+      mirror: mirrorFor({ Book: live }, iso(-DAY_MS)),
+    });
+    const sync = makeSync(world);
+    expect(await sync.renameWorkflow("Book", "Book")).toEqual({ ok: false, reason: "same-name" });
+    expect(await sync.renameWorkflow("Gone", "New")).toEqual({ ok: false, reason: "missing" });
+    expect(await sync.deleteWorkflow("Gone")).toEqual({ ok: false, reason: "missing" });
+    expect(world.writes).toEqual([]);
+    expect(world.mirrorWrites).toEqual([]);
+  });
   it("retries an incomplete repoint on the next sync", async () => {
     const world = createWorld({ data: { workflows: { Old: workflow("Old", iso(-DAY_MS)) } } });
     drafts.set([{ vaultPath: "Books/Book.md" }] as any);

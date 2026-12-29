@@ -6,9 +6,9 @@
     selectedProject,
     selectedDraft,
   } from "../../model/stores";
-  import { last } from "lodash";
   import { getContext } from "svelte";
   import { draftTitle } from "src/model/draft-utils";
+  import { latestDraft } from "src/model/draft-sort";
   import { Keymap, type PaneType } from "obsidian";
 
   const openFileAtPath: (path: string, paneType: PaneType | boolean) => void =
@@ -34,15 +34,17 @@
   // with multiple drafts picks the latest draft by default, and doesn't try to select
   // the previous draft on a new project.
   function projectSelected(event: Event) {
-    // @ts-ignore
-    const title = event.target.value;
+    const title = (event.target as HTMLSelectElement).value;
     if (!title || ($selectedDraft && title === $selectedDraft.title)) {
       return;
     }
     const newProject = $projects[title];
+    if (!newProject || newProject.length === 0) {
+      return;
+    }
     let draftPath: string;
-    if (newProject && newProject.length > 1) {
-      draftPath = last(newProject).vaultPath;
+    if (newProject.length > 1) {
+      draftPath = (latestDraft(newProject) ?? newProject[0]).vaultPath;
     } else {
       draftPath = newProject[0].vaultPath;
       if (newProject[0].format === "single") {
@@ -53,6 +55,9 @@
   }
 
   function onDraftClick(e: MouseEvent) {
+    if (!$selectedDraft) {
+      return;
+    }
     openFileAtPath($selectedDraft.vaultPath, Keymap.isModEvent(e));
   }
 </script>

@@ -63,6 +63,12 @@ _Scene, Manuscript_
 
 Removes any ~~struck through~~ text (`~~ ~~`).
 
+#### Remove Checkboxes
+
+_Scene, Manuscript_
+
+Removes Markdown checkboxes and task list items.
+
 #### Strip Frontmatter
 
 _Scene, Manuscript._

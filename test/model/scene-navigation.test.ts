@@ -88,6 +88,42 @@ describe("scene paths", () => {
       sceneFolderPath(makeDraft({ sceneFolder: "/Scenes/" }), vault)
     ).toBe("Books/My/Scenes");
   });
+
+  it("falls back to the project path's parent when the note is missing", () => {
+    const vault = makeVault("Books/Other/Book.md");
+    const draft = makeDraft();
+
+    expect(projectFolderPath(draft, vault)).toBe("Books/My");
+    expect(sceneFolderPath(draft, vault)).toBe("Books/My/Scenes");
+    expect(scenePath("Scene 1", draft, vault)).toBe(
+      "Books/My/Scenes/Scene 1.md"
+    );
+    expect(
+      scenePathForLocation(
+        { position: "next", maintainIndent: false },
+        "Books/My/Scenes/Act 1.md",
+        [draft],
+        vault
+      )
+    ).toBe("Books/My/Scenes/Scene 1.md");
+  });
+
+  it("uses the vault root when a root-level project note is missing", () => {
+    const vault = makeVault("Missing.md");
+    const draft = makeDraft({ vaultPath: "Book.md" });
+
+    expect(projectFolderPath(draft, vault)).toBe("");
+    expect(sceneFolderPath(draft, vault)).toBe("Scenes");
+  });
+
+  it("falls back when the project note exists without a parent", () => {
+    const vault = {
+      getAbstractFileByPath: (path: string): { parent: null } | null =>
+        path === "Books/My/Book.md" ? { parent: null } : null,
+    } as unknown as Vault;
+
+    expect(projectFolderPath(makeDraft(), vault)).toBe("Books/My");
+  });
 });
 
 describe("findScene", () => {

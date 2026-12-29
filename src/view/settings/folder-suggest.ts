@@ -1,6 +1,6 @@
 // Credits go to Liam's Periodic Notes Plugin: https://github.com/liamcain/obsidian-periodic-notes
 
-import { App, normalizePath, TAbstractFile, TFolder } from "obsidian";
+import { normalizePath, TFolder, type App, type TAbstractFile } from "obsidian";
 import { TextInputSuggest } from "./suggest";
 
 export class FolderSuggest extends TextInputSuggest<TFolder> {
@@ -9,11 +9,11 @@ export class FolderSuggest extends TextInputSuggest<TFolder> {
   constructor(
     app: App,
     inputEl: HTMLInputElement | HTMLTextAreaElement,
-    relativeRoot: string = null
+    relativeRoot: string | null = null
   ) {
     super(app, inputEl);
 
-    this.relativeRoot = relativeRoot && normalizePath(relativeRoot);
+    this.relativeRoot = relativeRoot ? normalizePath(relativeRoot) : null;
   }
 
   getSuggestions(inputStr: string): TFolder[] {

@@ -1,5 +1,5 @@
 import {
-  App,
+  type App,
   debounce,
   normalizePath,
   PluginSettingTab,
@@ -17,7 +17,7 @@ import { syncSceneIndices } from "src/model/store-vault-sync";
 
 export class LongformExtendedSettingsTab extends PluginSettingTab {
   plugin: LongformExtendedPlugin;
-  private unsubscribeSettings: Unsubscriber;
+  private unsubscribeSettings: Unsubscriber | null = null;
 
   constructor(app: App, plugin: LongformExtendedPlugin) {
     super(app, plugin);
@@ -35,7 +35,7 @@ export class LongformExtendedSettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName("New scene template").addSearch((cb) => {
       new FileSuggest(this.app, cb.inputEl);
       cb.setPlaceholder("templates/Scene.md")
-        .setValue(settings.sceneTemplate)
+        .setValue(settings.sceneTemplate ?? "")
         .onChange((v) => {
           pluginSettings.update((s) => ({
             ...s,
@@ -54,7 +54,7 @@ export class LongformExtendedSettingsTab extends PluginSettingTab {
       .addSearch((cb) => {
         new FileSuggest(this.app, cb.inputEl);
         cb.setPlaceholder("templates/Subplot.md")
-          .setValue(settings.plotTemplate)
+          .setValue(settings.plotTemplate ?? "")
           .onChange((v) => {
             pluginSettings.update((s) => ({
               ...s,
@@ -73,7 +73,7 @@ export class LongformExtendedSettingsTab extends PluginSettingTab {
       .addSearch((cb) => {
         new FileSuggest(this.app, cb.inputEl);
         cb.setPlaceholder("templates/Character.md")
-          .setValue(settings.characterTemplate)
+          .setValue(settings.characterTemplate ?? "")
           .onChange((v) => {
             pluginSettings.update((s) => ({
               ...s,
@@ -169,8 +169,10 @@ export class LongformExtendedSettingsTab extends PluginSettingTab {
         cb.addOption("project", "Each project individually");
         cb.addOption("note", "Each scene or single-scene project");
         cb.setValue(settings.applyGoalTo);
-        cb.onChange((value: "all" | "project" | "note") => {
-          pluginSettings.update((s) => ({ ...s, applyGoalTo: value }));
+        cb.onChange((value: string) => {
+          if (value === "all" || value === "project" || value === "note") {
+            pluginSettings.update((s) => ({ ...s, applyGoalTo: value }));
+          }
         });
       });
     new Setting(containerEl)
@@ -223,8 +225,14 @@ export class LongformExtendedSettingsTab extends PluginSettingTab {
         );
         cb.addOption("file", "As a file in your vault");
         cb.setValue(settings.sessionStorage);
-        cb.onChange((value: "data" | "plugin-folder" | "file") => {
-          pluginSettings.update((s) => ({ ...s, sessionStorage: value }));
+        cb.onChange((value: string) => {
+          if (
+            value === "data" ||
+            value === "plugin-folder" ||
+            value === "file"
+          ) {
+            pluginSettings.update((s) => ({ ...s, sessionStorage: value }));
+          }
         });
       });
 
@@ -253,6 +261,7 @@ export class LongformExtendedSettingsTab extends PluginSettingTab {
       });
     sessionFileStorageSettings.settingEl.setCssProps({ display: "none" });
 
+    this.unsubscribeSettings?.();
     this.unsubscribeSettings = pluginSettings.subscribe((settings) => {
       sessionFileStorageSettings.settingEl.setCssProps({
         display: settings.sessionStorage === "file" ? "flex" : "none",
@@ -353,6 +362,7 @@ export class LongformExtendedSettingsTab extends PluginSettingTab {
   }
 
   hide(): void {
-    this.unsubscribeSettings();
+    this.unsubscribeSettings?.();
+    this.unsubscribeSettings = null;
   }
 }

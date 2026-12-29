@@ -1,4 +1,4 @@
-import { TAbstractFile, TFile } from "obsidian";
+import { TFile, type TAbstractFile } from "obsidian";
 
 import { TextInputSuggest } from "./suggest";
 

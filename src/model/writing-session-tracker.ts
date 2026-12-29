@@ -7,7 +7,7 @@ import {
 } from "src/model/stores";
 import {
   debounce,
-  TAbstractFile,
+  type TAbstractFile,
   TFile,
   type Debouncer,
   type Vault,
@@ -15,7 +15,7 @@ import {
 import { get, type Unsubscriber } from "svelte/store";
 import { draftForPath, scenePath } from "./scene-navigation";
 import { activeFileWordCountStatus } from "src/view/stores";
-import { cloneDeep } from "lodash";
+import { cloneDeep } from "lodash-es";
 
 // A lot of the word-counting logic is from
 // https://gist.github.com/chrisgrieser/ac16a80cdd9e8e0e84606cc24e35ad99#file-word-count-dashboard-md
@@ -30,6 +30,7 @@ const WORD_COUNT_REGEX = (() => {
       .source;
   return new RegExp(
     [
+      "[" + spaceDelimitedChars + "]+(?:[-'\\u2019][" + spaceDelimitedChars + "]+)+",
       "(?:[0-9]+(?:(?:,|\\.)[0-9]+)*|[\\-" + spaceDelimitedChars + "])+",
       nonSpaceDelimitedWords,
     ].join("|"),
@@ -37,7 +38,7 @@ const WORD_COUNT_REGEX = (() => {
   );
 })();
 
-function countWords(
+export function countWords(
   text: string,
   removeMarkdown = true,
   removeComments = true
@@ -45,17 +46,20 @@ function countWords(
   let textToCount = text;
 
   if (removeMarkdown) {
-    textToCount = textToCount
-      .replace(/`\$?=[^`]+`/g, "") // inline dataview
-      .replace(/^---\n.*?\n---\n/s, "") // YAML Header
-      .replace(/!?\[(.+)\]\(.+\)/g, "$1") // URLs & Image Captions
-      .replace(/\*|_|\[\[|\]\]|\||==|~~|---|#|> |`/g, ""); // Markdown Syntax
+    textToCount = textToCount.replace(/`\$?=[^`]+`/g, ""); // inline dataview
   }
 
   if (removeComments) {
     textToCount = textToCount
       .replace(/<!--.*?-->/gs, "") // HTML comments
       .replace(/%%.*?%%/gs, ""); // Markdown comments
+  }
+
+  if (removeMarkdown) {
+    textToCount = textToCount
+      .replace(/^---\n.*?\n---\n/s, "") // YAML Header
+      .replace(/!?\[(.+)\]\(.+\)/g, "$1") // URLs & Image Captions
+      .replace(/\*|_|\[\[|\]\]|\||==|~~|---|#|> |`/g, ""); // Markdown Syntax
   }
 
   return (textToCount.match(WORD_COUNT_REGEX) || []).length;
@@ -73,8 +77,8 @@ export class WritingSessionTracker {
   private unsubscribeSettings: Unsubscriber;
   private unsubscribeSessions: Unsubscriber;
   private debouncedCountDraft: Debouncer<
-    [TAbstractFile, string | null],
-    void
+    [file: TAbstractFile, oldPath: string | null],
+    Promise<void>
   >;
   private statusBarItem: HTMLSpanElement;
   private hideStatusBarSetting = false;
@@ -105,9 +109,7 @@ export class WritingSessionTracker {
     });
 
     this.debouncedCountDraft = debounce(
-      (file: TAbstractFile, oldPath: string | null) => {
-        void this.countDraftContaining(file, oldPath);
-      },
+      this.countDraftContaining.bind(this),
       1000
     );
 
@@ -239,7 +241,7 @@ export class WritingSessionTracker {
     this.debouncedCountDraft(file, oldPath);
   }
 
-  startNewSession(counts: DraftWordCounts = undefined) {
+  startNewSession(counts?: DraftWordCounts) {
     const wordCounts = counts ?? get(draftWordCountsStore);
 
     const newSession: WordCountSession = {
@@ -257,7 +259,7 @@ export class WritingSessionTracker {
     return newSession;
   }
 
-  tickSession(counts: DraftWordCounts = undefined) {
+  tickSession(counts?: DraftWordCounts) {
     // compare dates to latest session to see if we should make a new one
     const wordCounts = counts ?? get(draftWordCountsStore);
 
@@ -306,6 +308,9 @@ export class WritingSessionTracker {
 
     // diff session start counts from the current counts
     let total = 0;
+    if (!this.cachedLatestSession) {
+      return;
+    }
     const session: WordCountSession = cloneDeep(this.cachedLatestSession);
     for (const vaultPath of Object.keys(wordCounts)) {
       const draftCount = wordCounts[vaultPath];

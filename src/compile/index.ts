@@ -74,10 +74,6 @@ export function calculateWorkflow(
   workflow: Workflow,
   isMultiScene: boolean
 ): [WorkflowValidationResult, CompileStepKind[]] {
-  if (!workflow) {
-    return;
-  }
-
   let currentKind = null;
   const calculatedKinds: CompileStepKind[] = [];
   for (
@@ -278,7 +274,7 @@ export async function compile(
       console.error("[Longform Extended]", error);
       statusCallback({
         kind: "CompileStatusError",
-        error: `${error}`,
+        error: String(error),
       });
       return;
     }

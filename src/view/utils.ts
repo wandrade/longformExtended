@@ -1,10 +1,13 @@
-import { App, Modal, Platform, View } from "obsidian";
+import { Platform, type App, type Modal, type View } from "obsidian";
 import { getContext } from "svelte";
 
 export function selectElementContents(el: HTMLElement) {
   const range = document.createRange();
   range.selectNodeContents(el);
   const sel = window.getSelection();
+  if (!sel) {
+    return;
+  }
   sel.removeAllRanges();
   sel.addRange(range);
 }

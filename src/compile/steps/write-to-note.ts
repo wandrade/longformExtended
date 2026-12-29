@@ -1,9 +1,10 @@
-import { App, FileView, Notice, normalizePath, type WorkspaceLeaf } from "obsidian";
-import type { CompileContext, CompileManuscriptInput } from "..";
+import { type App, FileView, Notice, normalizePath, type WorkspaceLeaf } from "obsidian";
+import type { CompileContext, CompileInput } from "..";
 import {
   CompileStepKind,
   CompileStepOptionType,
   makeBuiltinStep,
+  typeMismatchError,
 } from "./abstract-compile-step";
 import { writeEpubFromMarkdown, type EpubImage } from "../export/epub";
 import { collectEpubStyle } from "../export/epub-style";
@@ -229,11 +230,13 @@ export const WriteToNoteStep = makeBuiltinStep({
     ],
   },
   async compile(
-    input: CompileManuscriptInput,
+    input: CompileInput,
     context: CompileContext
-  ): Promise<CompileManuscriptInput> {
+  ): Promise<CompileInput> {
     if (context.kind !== CompileStepKind.Manuscript) {
       throw new Error("Cannot write non-manuscript as note.");
+    } else if (Array.isArray(input)) {
+      throw typeMismatchError("manuscript", context.kind, context);
     }
 
     let target =
@@ -354,7 +357,7 @@ async function ensureContainingFolderExists(
 }
 
 function resolvePath(projectPath: string, filePath: string): string {
-  const filename = filePath.split("/").last();
+  const filename = filePath.split("/").last() ?? "";
   if (!filename.contains(".")) {
     filePath = filePath + ".md";
   }
@@ -378,6 +381,9 @@ function resolveRelativeFilePath(
   filePathComponents: string[],
   atStartOfFilePath: boolean
 ): string {
+  if (filePathComponents.length === 0) {
+    throw new Error("[Longform Extended] Invalid path for Save as Note.");
+  }
   const filePathComponent = filePathComponents.first();
   switch (filePathComponent) {
     case "..": {
@@ -401,7 +407,7 @@ function resolveRelativeFilePath(
       );
     }
     default: {
-      const filename = filePathComponents.last();
+      const filename = filePathComponents.last() ?? "";
       if (filename.startsWith(".")) {
         new Notice(
           "Obsidian cannot open files that begin with a dot. Consider a different name."

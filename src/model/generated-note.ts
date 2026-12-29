@@ -81,7 +81,7 @@ export async function writeGeneratedNote(
 
   const folder = path.split("/").slice(0, -1).join("/");
   if (folder && !(await app.vault.adapter.exists(folder))) {
-    await app.vault.createFolder(folder).catch(() => undefined);
+    await app.vault.createFolder(folder).catch((): undefined => undefined);
   }
 
   await app.vault.adapter.write(path, contents);

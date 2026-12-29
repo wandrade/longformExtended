@@ -1,6 +1,9 @@
 import { derived, writable } from "svelte/store";
-import { groupBy, sortBy } from "lodash";
+import { groupBy, sortBy } from "lodash-es";
 
+import { sortDrafts, type DraftSortDirection } from "./draft-sort";
+
+import { DEFAULT_SETTINGS } from "./types";
 import type {
   WordCountSession,
   Draft,
@@ -20,12 +23,21 @@ export const initialized = writable<boolean>(false);
 /**
  * Writeable store of plugin settings, serialized as json to the plugin's data.json file.
  */
-export const pluginSettings = writable<LongformExtendedPluginSettings>(null);
+export const pluginSettings = writable<LongformExtendedPluginSettings>({
+  ...DEFAULT_SETTINGS,
+});
 
 /**
  * Writeable store of all discovered drafts. Not coalesced into projects.
  */
 export const drafts = writable<Draft[]>([]);
+
+/**
+ * Writeable store of how drafts within a project are ordered.
+ *
+ * This is a view preference, persisted in the Longform pane's workspace state.
+ */
+export const draftsSortDirection = writable<DraftSortDirection>("asc");
 
 /**
  * Writeable store of the full, normalized path to the currently selected draft index file.
@@ -60,15 +72,27 @@ export const waitingForSync = writable<boolean>(false);
  *
  * If a draft does not have a title, will use filename without extension
  * (and thus be a single-draft project unless you use the same filename).
+ * Drafts within each project are ordered by `draftsSortDirection`.
  */
-export const projects = derived([drafts], ([$drafts]) => {
-  const getTitle = (draft: Draft): string => {
-    return draft.title;
-  };
+export const projects = derived(
+  [drafts, draftsSortDirection],
+  ([$drafts, $draftsSortDirection]) => {
+    const getTitle = (draft: Draft): string => {
+      return draft.title;
+    };
 
-  const sortedDrafts = sortBy($drafts, getTitle);
-  return groupBy(sortedDrafts, getTitle);
-});
+    // Projects stay ordered by title; drafts within each project are ordered
+    // by name.
+    const grouped = groupBy(sortBy($drafts, getTitle), getTitle) as Record<
+      string,
+      Draft[]
+    >;
+    for (const title of Object.keys(grouped)) {
+      grouped[title] = sortDrafts(grouped[title], $draftsSortDirection);
+    }
+    return grouped;
+  }
+);
 
 /**
  * Derived store of the draft corresponding to the currently selected vault path.
@@ -102,7 +126,7 @@ export const selectedProject = derived(
  */
 export const selectedProjectHasMultipleDrafts = derived(
   [selectedProject],
-  ([$selectedProject]) => $selectedProject && $selectedProject.length > 1
+  ([$selectedProject]) => !!$selectedProject && $selectedProject.length > 1
 );
 
 /**

@@ -1,7 +1,7 @@
 import type { App, PaneType } from "obsidian";
 
 import { get } from "svelte/store";
-import { repeat } from "lodash";
+import { repeat } from "lodash-es";
 
 import type { CommandBuilder } from "./types";
 import { activeFile, selectedNotesTab, selectedTab } from "src/view/stores";
@@ -28,13 +28,19 @@ const checkForLocation = (
   location: SceneNavigationLocation,
   app: App
 ): boolean | void => {
-  const path = get(activeFile).path;
+  const file = get(activeFile);
+  if (!file) {
+    return false;
+  }
+  const path = file.path;
   const drafts = get(draftsStore);
   const newPath = scenePathForLocation(location, path, drafts, app.vault);
   if (checking) {
     return newPath !== null;
   }
-  void app.workspace.openLinkText(newPath, "/", false);
+  if (newPath) {
+    void app.workspace.openLinkText(newPath, "/", false);
+  }
 };
 
 export const previousScene: CommandBuilder = (plugin) => ({
@@ -97,7 +103,11 @@ export const focusCurrentDraft: CommandBuilder = () => ({
   id: "focus-current-draft",
   name: "Open current note’s project",
   editorCheckCallback(checking) {
-    const path = get(activeFile).path;
+    const file = get(activeFile);
+    if (!file) {
+      return false;
+    }
+    const path = file.path;
     const drafts = get(draftsStore);
 
     // is the current path an index file?
@@ -154,7 +164,7 @@ export const jumpToProject: CommandBuilder = (plugin) => ({
         } else {
           const items = new Map<string, string>();
 
-          [...project].reverse().forEach((d) => {
+          project.forEach((d) => {
             items.set(draftTitle(d), d.vaultPath);
           });
           new JumpModal(
@@ -280,10 +290,9 @@ export const revealProjectFolder: CommandBuilder = (plugin) => ({
     // NOTE: This is private Obsidian API, and may fail or change at any time.
     try {
       const file = plugin.app.vault.getAbstractFileByPath(path);
-      if (!file) {
+      if (!file?.parent) {
         return;
       }
-      const parent = file.parent;
       const internalPlugins = (
         plugin.app as unknown as {
           internalPlugins: {
@@ -294,7 +303,9 @@ export const revealProjectFolder: CommandBuilder = (plugin) => ({
           };
         }
       ).internalPlugins;
-      internalPlugins.plugins["file-explorer"].instance.revealInFolder(parent);
+      internalPlugins.plugins["file-explorer"].instance.revealInFolder(
+        file.parent
+      );
     } catch (error) {
       console.error(
         "[Longform Extended] Error calling file-explorer.revealInFolder:",
@@ -310,7 +321,7 @@ export const focusNewSceneField: CommandBuilder = (plugin) => ({
   checkCallback(checking) {
     const draft = get(selectedDraft);
     if (checking) {
-      return draft && draft.format === "scenes";
+      return !!draft && draft.format === "scenes";
     }
     if (!draft || draft.format !== "scenes") {
       return;
@@ -320,7 +331,7 @@ export const focusNewSceneField: CommandBuilder = (plugin) => ({
     selectedNotesTab.set("scenes");
     selectedTab.set("Notes");
     window.setTimeout(() => {
-      activeDocument.getElementById("new-scene").focus();
+      activeDocument.getElementById("new-scene")?.focus();
     }, 0);
   },
 });
