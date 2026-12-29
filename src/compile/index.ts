@@ -274,7 +274,7 @@ export async function compile(
       console.error("[Longform Extended]", error);
       statusCallback({
         kind: "CompileStatusError",
-        error: `${error}`,
+        error: String(error),
       });
       return;
     }

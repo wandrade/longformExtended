@@ -263,7 +263,9 @@ export class WorkflowSync {
     let changed = false, failed = false;
     for (const draft of get(draftsStore) ?? []) {
       const file = this.app.vault.getAbstractFileByPath(draft.vaultPath) as TFile | null;
-      const fm = file ? (this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined) : undefined;
+      const fm: Record<string, unknown> | undefined = file
+        ? this.app.metadataCache.getFileCache(file)?.frontmatter
+        : undefined;
       if (!file || !fm) continue;
       const longform = fm["longform"], isObject = !!longform && typeof longform === "object";
       const isIndexLike = isObject || Array.isArray(fm["drafts"]);

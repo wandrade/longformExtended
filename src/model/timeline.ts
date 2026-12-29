@@ -156,9 +156,8 @@ export async function buildTimeline(
       continue;
     }
 
-    const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter as
-      | Record<string, unknown>
-      | undefined;
+    const frontmatter: Record<string, unknown> | undefined =
+      app.metadataCache.getFileCache(file)?.frontmatter;
     const hasTag = frontmatter !== undefined && tagName in frontmatter;
     // No timeframe property at all is not an error: the scene is simply not
     // on the timeline. A property that exists but is empty is a problem.
@@ -404,7 +403,7 @@ function containsExactTitle(text: string, title: string): boolean {
 
 
 function hasOwn(record: Record<string, unknown>, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(record, key) as boolean;
+  return Object.prototype.hasOwnProperty.call(record, key);
 }
 
 /** True for an empty scalar, an empty array, or an object with no keys. */

@@ -757,7 +757,7 @@ function hasFrontmatterKey(
   if (frontmatter == null) {
     return false;
   }
-  return Object.prototype.hasOwnProperty.call(frontmatter, key) as boolean;
+  return Object.prototype.hasOwnProperty.call(frontmatter, key);
 }
 
 /** True when a plot-grid cell has no meaningful value yet. */

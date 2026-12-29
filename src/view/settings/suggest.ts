@@ -32,10 +32,10 @@ class Suggest<T> {
     this.containerEl = containerEl;
 
     containerEl.on("click", ".suggestion-item", (event, el) => {
-      this.onSuggestionClick(event, el as HTMLDivElement);
+      this.onSuggestionClick(event, el);
     });
     containerEl.on("mousemove", ".suggestion-item", (event, el) => {
-      this.onSuggestionMouseover(event, el as HTMLDivElement);
+      this.onSuggestionMouseover(event, el);
     });
 
     scope.register([], "ArrowUp", (event) => {
